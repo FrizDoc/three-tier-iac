@@ -13,8 +13,14 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 locals {
-  infra_repo   = "${var.github_owner}/${var.infra_repo}"
-  app_repo     = "${var.github_owner}/${var.app_repo}"
+  infra_repo = "${var.github_owner}/${var.infra_repo}"
+  app_repo   = "${var.github_owner}/${var.app_repo}"
+
+  # GitHub's immutable subject format includes numeric owner and repo IDs
+  # (gh api repos/OWNER/REPO/actions/oidc/customization/sub shows it). A deleted or renamed
+  # repo recreated under the same name gets a new ID, so it can't assume these roles.
+  infra_sub    = "repo:${var.github_owner}@${var.github_owner_id}/${var.infra_repo}@${var.infra_repo_id}"
+  app_sub      = "repo:${var.github_owner}@${var.github_owner_id}/${var.app_repo}@${var.app_repo_id}"
   state_bucket = "frizdoc-reporter-tfstate" # same as versions.tf backend (backends can't use variables)
   state_key    = "three-tier/terraform.tfstate"
 }
@@ -22,9 +28,9 @@ locals {
 # Trust policy for one exact GitHub "sub" claim
 data "aws_iam_policy_document" "github_trust" {
   for_each = {
-    plan   = "repo:${local.infra_repo}:pull_request"
-    apply  = "repo:${local.infra_repo}:ref:refs/heads/main"
-    deploy = "repo:${local.app_repo}:ref:refs/heads/main"
+    plan   = "${local.infra_sub}:pull_request"
+    apply  = "${local.infra_sub}:ref:refs/heads/main"
+    deploy = "${local.app_sub}:ref:refs/heads/main"
   }
 
   statement {

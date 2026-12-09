@@ -103,5 +103,7 @@ Public subnets hold only the NAT gateways. Owner chose NOT to use a custom domai
 - CloudFront WAF web ACLs must be created in us-east-1 (provider = aws.us_east_1).
 - t4g.micro ran out of capacity in both ap-south-1a and 1b (2026-12-09). Never pin the ASG to a single
   instance type: keep several types (both archs) in instance_types.
+- GitHub OIDC uses immutable subjects here: sub = repo:FrizDoc@49214167/<repo>@<repo_id>:..., not
+  repo:FrizDoc/<repo>:... (name-only trust policies get AccessDenied). IDs are variables in variables.tf.
 - No SSH: there is no key pair or bastion. Use Session Manager (`aws ssm start-session`).
 - Cost: 2 NAT gateways (~$65/month) plus public IPv4 charges. Run `terraform destroy` when idle.

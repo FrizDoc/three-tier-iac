@@ -1,17 +1,7 @@
-# ---------- Step 8: Observability ----------
-# App logs in CloudWatch, alarms that email you, and one dashboard for the whole stack.
-
-# --- App log group (the CloudWatch agent on each instance writes here) ---
-
 resource "aws_cloudwatch_log_group" "app" {
   name              = "/${var.project}/${var.environment}/app"
   retention_in_days = local.is_prod ? 90 : 7
 }
-
-# --- Alert delivery: SNS topic with an email subscription ---
-# AWS emails a confirmation link first; alerts arrive only after it is clicked.
-# Not encrypted: CloudWatch can't publish to a topic encrypted with the AWS-managed
-# SNS key, and a customer-managed key costs $1/month for alarm notifications.
 
 resource "aws_sns_topic" "alarms" {
   name = "${local.name}-alarms"
@@ -22,9 +12,6 @@ resource "aws_sns_topic_subscription" "alarm_email" {
   protocol  = "email"
   endpoint  = var.alarm_email
 }
-
-# --- Alarms ---
-# Each one emails when it fires (ALARM) and again when it clears (OK).
 
 locals {
   alb_dims = { LoadBalancer = aws_lb.app.arn_suffix }
@@ -55,7 +42,7 @@ locals {
       description = "No healthy instance behind the load balancer: the site is down"
       namespace   = "AWS/ApplicationELB", metric = "HealthyHostCount", stat = "Minimum"
       dims        = local.tg_dims, period = 60, evals = 2, op = "LessThanThreshold", threshold = 1
-      missing     = "breaching" # no data at all also means nothing is serving
+      missing     = "breaching"
     }
     "slow-responses" = {
       description = "95th-percentile app response time above 1 s for 5 minutes"
@@ -99,13 +86,12 @@ locals {
 resource "aws_cloudwatch_metric_alarm" "this" {
   for_each = local.alarms
 
-  alarm_name        = "${local.name}-${each.key}"
-  alarm_description = each.value.description
-  namespace         = each.value.namespace
-  metric_name       = each.value.metric
-  dimensions        = each.value.dims
-  period            = each.value.period
-  # pNN percentiles go in extended_statistic, everything else in statistic
+  alarm_name          = "${local.name}-${each.key}"
+  alarm_description   = each.value.description
+  namespace           = each.value.namespace
+  metric_name         = each.value.metric
+  dimensions          = each.value.dims
+  period              = each.value.period
   statistic           = startswith(each.value.stat, "p") ? null : each.value.stat
   extended_statistic  = startswith(each.value.stat, "p") ? each.value.stat : null
   evaluation_periods  = each.value.evals
@@ -117,8 +103,6 @@ resource "aws_cloudwatch_metric_alarm" "this" {
   alarm_actions = [aws_sns_topic.alarms.arn]
   ok_actions    = [aws_sns_topic.alarms.arn]
 }
-
-# --- Dashboard: one screen for edge, load balancer, app servers and database ---
 
 locals {
   r = var.aws_region
@@ -154,7 +138,6 @@ locals {
       ["AWS/RDS", "FreeStorageSpace", "DBInstanceIdentifier", aws_db_instance.app_db.identifier],
       [".", "FreeableMemory", ".", ".", { yAxis = "right" }],
     ] },
-    # CloudFront and its WAF publish metrics in us-east-1 only
     { title = "CloudFront: requests and 5xx error rate (%)", region = "us-east-1", stat = "Sum", metrics = [
       ["AWS/CloudFront", "Requests", "DistributionId", aws_cloudfront_distribution.app.id, "Region", "Global"],
       [".", "5xxErrorRate", ".", ".", ".", ".", { stat = "Average", yAxis = "right" }],

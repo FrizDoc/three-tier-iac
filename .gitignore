@@ -10,3 +10,5 @@ crash.log
 *.tfvars.json
 
 # Keep .terraform.lock.hcl committed - it pins provider versions
+# Local assistant notes
+CLAUDE.md

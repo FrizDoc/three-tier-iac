@@ -1,5 +1,3 @@
-# Core variables. Each later step appends the variables it needs.
-
 variable "aws_region" {
   type    = string
   default = "ap-south-1"
@@ -23,10 +21,8 @@ variable "environment" {
 
 locals {
   is_prod = var.environment == "prod"
-  name    = "${var.project}-${var.environment}" # e.g. reporter-dev
+  name    = "${var.project}-${var.environment}"
 }
-
-# ---------- Step 1: Network ----------
 
 variable "vpc_cidr" {
   description = "CIDR block for the VPC"
@@ -50,17 +46,11 @@ variable "az_count" {
   }
 }
 
-
-# ---------- Step 2: Security groups ----------
-
 variable "app_port" {
   description = "Port the Node.js app listens on (the app's PORT env var; its default is 3000)"
   type        = number
   default     = 3000
 }
-
-
-# ---------- Step 3: Database ----------
 
 variable "db_instance_class" {
   description = "RDS instance size. Graviton (t4g) is cheaper than the same-sized t3."
@@ -84,9 +74,6 @@ variable "db_max_allocated_storage" {
   type        = number
   default     = 50
 }
-
-
-# ---------- Step 5: Compute ----------
 
 variable "instance_types" {
   description = <<-EOT
@@ -142,9 +129,6 @@ variable "cpu_target_percent" {
   default     = 50
 }
 
-
-# ---------- Step 7: Edge ----------
-
 variable "waf_rate_limit" {
   description = "Max requests one IP may send in any 5-minute window before WAF blocks it"
   type        = number
@@ -156,9 +140,6 @@ variable "waf_rate_limit" {
   }
 }
 
-
-# ---------- Step 8: Observability ----------
-
 variable "alarm_email" {
   description = "Email that receives CloudWatch alarm notifications (set in terraform.tfvars, which is gitignored)"
   type        = string
@@ -168,9 +149,6 @@ variable "alarm_email" {
     error_message = "alarm_email must be an email address."
   }
 }
-
-
-# ---------- Step 9: CI/CD ----------
 
 variable "github_owner" {
   type    = string

@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.10" # needed for S3-native state locking
+  required_version = ">= 1.10"
 
   required_providers {
     aws = {
@@ -9,10 +9,10 @@ terraform {
   }
 
   backend "s3" {
-    bucket       = "frizdoc-reporter-tfstate" # same name as in bootstrap/main.tf
+    bucket       = "frizdoc-reporter-tfstate"
     key          = "three-tier/terraform.tfstate"
     region       = "ap-south-1"
     encrypt      = true
-    use_lockfile = true # state lock lives in S3, no DynamoDB table needed
+    use_lockfile = true
   }
 }

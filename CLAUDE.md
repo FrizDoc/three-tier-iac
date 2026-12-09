@@ -77,14 +77,15 @@ Public subnets hold only the NAT gateways. Owner chose NOT to use a custom domai
       user_data: app logs to /var/log/reporter/app.log (systemd append:), logrotate, CloudWatch agent
       (logs + mem/disk, aggregated per ASG). Changing user_data rolls the fleet via instance refresh.
       Applied 2026-12-09; SNS confirmed; logs and CWAgent metrics verified.
-- [~] Step 9: cicd.tf: GitHub OIDC provider; roles gha-plan (ReadOnlyAccess + state lock file, trusts
+- [x] Step 9: cicd.tf: GitHub OIDC provider; roles gha-plan (ReadOnlyAccess + state lock file, trusts
       repo:FrizDoc/three-tier-iac:pull_request), gha-apply (AdministratorAccess, trusts ...:ref:refs/heads/main),
       gha-deploy (FrizDoc/reporter main: ssm:PutParameter on /reporter/<env>/app-git-ref +
       StartInstanceRefresh). Instances read the app SHA from that SSM parameter at boot (Terraform ignores
       its value, so deploys cause no drift). Workflows: .github/workflows/terraform.yml (this repo) and
-      app-deploy/deploy.yml (copy to FrizDoc/reporter). GitHub settings: vars AWS_PLAN_ROLE_ARN,
+      .github/workflows/deploy.yml in FrizDoc/reporter (lives there now). GitHub settings: vars AWS_PLAN_ROLE_ARN,
       AWS_APPLY_ROLE_ARN, secret ALARM_EMAIL; reporter vars AWS_DEPLOY_ROLE_ARN, APP_REF_PARAM, ASG_NAME,
-      APP_URL. Protect main (PR + passing plan). Written; owner applying.
+      APP_URL. main protected (PR + passing `plan` check, enforced for admins).
+      Done 2026-12-09: PR #1 plan/apply via OIDC verified; first app deploy (2445d2e) rolled both instances.
 
 ## Known pitfalls (already found - do not reintroduce)
 - Amazon Linux 2 is EOL (June 2026) and cannot run Node 18+ (glibc 2.26). Use AL2023:

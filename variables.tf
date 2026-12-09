@@ -183,6 +183,23 @@ variable "infra_repo" {
   default     = "three-tier-iac"
 }
 
+variable "github_owner_id" {
+  description = "Numeric GitHub user/org ID (gh api users/OWNER --jq .id), part of the OIDC subject"
+  type        = number
+  default     = 49214167
+}
+
+variable "infra_repo_id" {
+  description = "Numeric repo ID (gh api repos/OWNER/REPO --jq .id), part of the OIDC subject"
+  type        = number
+  default     = 1490020693
+}
+
+variable "app_repo_id" {
+  type    = number
+  default = 1489850754
+}
+
 variable "app_repo" {
   description = "GitHub repo of the app (deploys on pushes to main)"
   type        = string

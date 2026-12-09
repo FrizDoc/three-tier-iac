@@ -1,0 +1,12 @@
+# Terraform working files
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfplan
+
+# Variable files can hold secrets
+*.tfvars
+*.tfvars.json
+
+# Keep .terraform.lock.hcl committed - it pins provider versions

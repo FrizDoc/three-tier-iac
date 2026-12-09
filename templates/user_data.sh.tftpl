@@ -1,10 +1,6 @@
 #!/bin/bash
-# Boot script for reporter app servers (Amazon Linux 2023). Runs once, as root, at first boot.
-# Rendered by Terraform templatefile(): a doubled dollar sign ($$) is a shell variable,
-# a single one is a Terraform template variable filled in before boot.
 set -euo pipefail
 
-# Everything this script prints goes to /var/log/user-data.log (read it over Session Manager)
 exec > >(tee -a /var/log/user-data.log) 2>&1
 echo "=== user_data start $(date -Is)"
 
@@ -13,14 +9,10 @@ NPM_BIN=/usr/bin/npm-${node_version}
 APP_DIR=/opt/app
 CA_PATH=/etc/pki/rds/global-bundle.pem
 
-# 1. Packages. AL2023 ships each Node major as its own package (no NodeSource script needed)
 dnf install -y nodejs${node_version} nodejs${node_version}-npm git amazon-cloudwatch-agent logrotate
 
-# 2. Unprivileged user to run the app (no shell, no home directory)
 useradd --system --no-create-home --shell /sbin/nologin reporter
 
-# 3. App code at the ref stored in SSM (the app repo's deploy workflow sets it to a commit SHA).
-#    Works for a branch, a tag or a SHA.
 APP_REF=$(aws ssm get-parameter --region "${aws_region}" --name "${app_ref_param}" \
   --query Parameter.Value --output text)
 echo "App ref from ${app_ref_param}: $${APP_REF}"
@@ -33,17 +25,13 @@ echo "Deployed commit: $(git -C "$${APP_DIR}" rev-parse HEAD)"
 
 cd "$${APP_DIR}"
 "$${NPM_BIN}" install --omit=dev --no-audit --no-fund
-# Code is owned by root and read-only for the app user, so a compromised app can't modify itself
 chown -R root:root "$${APP_DIR}"
 
-# 4. RDS CA bundle, outside the app directory, so a redeploy can't delete it
 mkdir -p "$(dirname "$${CA_PATH}")"
 curl -fsSL --retry 5 --retry-connrefused -o "$${CA_PATH}" \
   https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
 chmod 644 "$${CA_PATH}"
 
-# 5. systemd service. Restart=always: if the DB isn't reachable yet the app exits,
-#    and systemd keeps retrying every 5 s until it comes up
 cat > /etc/systemd/system/reporter.service <<EOF
 [Unit]
 Description=reporter API
@@ -68,11 +56,9 @@ Environment=PGUSER=${db_user}
 Environment=PGDATABASE=${db_name}
 Environment=PGSSL_CA_PATH=$${CA_PATH}
 
-# Log to a file for the CloudWatch agent. systemd opens it as root before sandboxing.
 StandardOutput=append:/var/log/reporter/app.log
 StandardError=append:/var/log/reporter/app.log
 
-# Sandboxing: read-only OS, no access to /home, private /tmp, no privilege escalation
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
@@ -84,7 +70,6 @@ EOF
 
 mkdir -p /var/log/reporter
 
-# Rotate the app log daily. copytruncate: the app keeps writing to the same open file
 cat > /etc/logrotate.d/reporter <<'LOGROTATE'
 /var/log/reporter/app.log {
   daily
@@ -101,8 +86,6 @@ systemctl enable --now logrotate.timer
 systemctl daemon-reload
 systemctl enable --now reporter.service
 
-# 6. CloudWatch agent: ships the app and boot logs, and reports memory and disk use
-#    (EC2 itself only reports CPU, network and disk I/O). Metrics are also rolled up per ASG.
 cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CWAGENT'
 {
   "agent": { "metrics_collection_interval": 60 },

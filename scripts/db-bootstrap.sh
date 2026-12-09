@@ -1,15 +1,4 @@
 #!/usr/bin/env bash
-# ---------- Step 6: one-time database bootstrap ----------
-# Creates the node_app login (IAM auth only, no password) and lets it create tables.
-# The app then creates its own tables from db/schema.sql on startup.
-#
-# How it reaches the database (which only accepts connections from the app security group):
-#   laptop:15432 --Session Manager tunnel--> an app instance --> RDS:5432
-# The master password is read from Secrets Manager on this machine, held only in this
-# process's environment, and never written to disk, the instance, or the terminal.
-#
-# Safe to re-run: every statement is idempotent.
-# Needs: terraform, aws CLI, session-manager-plugin, psql, jq, curl.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -26,7 +15,6 @@ ASG_NAME=$(terraform output -raw asg_name)
 DB_HOST=$(terraform output -raw db_address)
 SECRET_ARN=$(terraform output -raw db_master_secret_arn)
 
-# Any healthy, running app instance works as the tunnel's far end
 INSTANCE_ID=$(aws autoscaling describe-auto-scaling-groups --region "$REGION" \
   --auto-scaling-group-names "$ASG_NAME" \
   --query "AutoScalingGroups[0].Instances[?LifecycleState=='InService'] | [0].InstanceId" \
@@ -34,7 +22,6 @@ INSTANCE_ID=$(aws autoscaling describe-auto-scaling-groups --region "$REGION" \
 [[ "$INSTANCE_ID" == i-* ]] || { echo "No InService instance in $ASG_NAME" >&2; exit 1; }
 echo "Tunnelling through $INSTANCE_ID"
 
-# RDS CA bundle, so psql verifies it is really talking to RDS (sslmode=verify-full)
 CA_FILE=$(mktemp)
 curl -fsSL --retry 3 -o "$CA_FILE" https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
 
@@ -45,7 +32,7 @@ aws ssm start-session --region "$REGION" --target "$INSTANCE_ID" \
 TUNNEL_PID=$!
 
 cleanup() {
-  pkill -P "$TUNNEL_PID" 2>/dev/null || true # session-manager-plugin child
+  pkill -P "$TUNNEL_PID" 2>/dev/null || true
   kill "$TUNNEL_PID" 2>/dev/null || true
   rm -f "$CA_FILE"
 }
@@ -64,10 +51,8 @@ PGPASSWORD=$(aws secretsmanager get-secret-value --region "$REGION" --secret-id 
   --query SecretString --output text | jq -r .password)
 export PGPASSWORD
 
-# host = name checked against the TLS certificate; hostaddr = where to actually connect (the tunnel)
 psql "host=$DB_HOST hostaddr=127.0.0.1 port=$LOCAL_PORT dbname=appdb user=postgres sslmode=verify-full sslrootcert=$CA_FILE" \
   -v ON_ERROR_STOP=1 <<'SQL'
--- App login: no password, it authenticates with IAM tokens (rds_iam role)
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'node_app') THEN
@@ -77,7 +62,6 @@ END
 $$;
 GRANT rds_iam TO node_app;
 
--- PostgreSQL 15+ no longer lets every user create objects in schema public
 GRANT USAGE, CREATE ON SCHEMA public TO node_app;
 
 \echo

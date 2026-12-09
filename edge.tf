@@ -1,19 +1,10 @@
-# ---------- Step 7: Edge (CloudFront + WAF) ----------
-# Viewer --HTTPS--> CloudFront (+ WAF) --HTTP, inside the VPC--> internal ALB --> app
-#
-# No custom domain: CloudFront's free *.cloudfront.net certificate provides HTTPS.
-# A VPC origin lets CloudFront reach the ALB privately, so the ALB has no public
-# address at all and the whole app tier is unreachable except through CloudFront.
-
-# --- VPC origin: CloudFront's private path to the internal ALB ---
-# Creating or updating one takes up to 15 minutes.
 resource "aws_cloudfront_vpc_origin" "alb" {
   vpc_origin_endpoint_config {
     name                   = "${local.name}-alb"
     arn                    = aws_lb.app.arn
     http_port              = 80
     https_port             = 443
-    origin_protocol_policy = "http-only" # traffic stays inside AWS; the ALB has no certificate
+    origin_protocol_policy = "http-only"
 
     origin_ssl_protocols {
       items    = ["TLSv1.2"]
@@ -22,35 +13,25 @@ resource "aws_cloudfront_vpc_origin" "alb" {
   }
 }
 
-# --- AWS managed policies (looked up by name rather than hard-coded IDs) ---
-
-# The API returns per-instance, per-request data: nothing may be cached
 data "aws_cloudfront_cache_policy" "caching_disabled" {
   name = "Managed-CachingDisabled"
 }
 
-# Pass the viewer's headers (User-Agent, Content-Type...), cookies and query strings
-# to the ALB, but not Host: the ALB expects its own host name
 data "aws_cloudfront_origin_request_policy" "all_viewer_except_host" {
   name = "Managed-AllViewerExceptHostHeader"
 }
 
-# Adds HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, X-XSS-Protection
 data "aws_cloudfront_response_headers_policy" "security_headers" {
   name = "Managed-SecurityHeadersPolicy"
 }
-
-# --- Distribution ---
 
 resource "aws_cloudfront_distribution" "app" {
   enabled         = true
   comment         = "${local.name} reporter API"
   is_ipv6_enabled = true
   http_version    = "http2and3"
-  # PriceClass_200 includes edge locations in India; PriceClass_100 (US/EU only)
-  # would serve Indian users from Europe
-  price_class = "PriceClass_200"
-  web_acl_id  = aws_wafv2_web_acl.edge.arn
+  price_class     = "PriceClass_200"
+  web_acl_id      = aws_wafv2_web_acl.edge.arn
 
   origin {
     origin_id   = "alb"
@@ -78,15 +59,10 @@ resource "aws_cloudfront_distribution" "app" {
     }
   }
 
-  # Free *.cloudfront.net certificate. AWS fixes its minimum TLS version; raising it
-  # (e.g. TLSv1.2_2021) needs a custom domain with an ACM certificate.
   viewer_certificate {
     cloudfront_default_certificate = true
   }
 }
-
-# --- WAF: filters requests at the edge, before they reach the ALB ---
-# Web ACLs for CloudFront must be created in us-east-1.
 
 resource "aws_wafv2_web_acl" "edge" {
   provider    = aws.us_east_1
@@ -98,7 +74,6 @@ resource "aws_wafv2_web_acl" "edge" {
     allow {}
   }
 
-  # Block any single IP sending more than var.waf_rate_limit requests in 5 minutes
   rule {
     name     = "rate-limit-per-ip"
     priority = 0
@@ -122,13 +97,12 @@ resource "aws_wafv2_web_acl" "edge" {
     }
   }
 
-  # Known malicious IPs (botnets, scanners) from Amazon threat intelligence
   rule {
     name     = "aws-ip-reputation"
     priority = 1
 
     override_action {
-      none {} # use the rule group's own actions (block)
+      none {}
     }
 
     statement {
@@ -145,7 +119,6 @@ resource "aws_wafv2_web_acl" "edge" {
     }
   }
 
-  # OWASP-style core rules: XSS, path traversal, oversized bodies, bad bots...
   rule {
     name     = "aws-common"
     priority = 2
@@ -168,7 +141,6 @@ resource "aws_wafv2_web_acl" "edge" {
     }
   }
 
-  # Request patterns tied to known exploits (e.g. Log4Shell, Java deserialization)
   rule {
     name     = "aws-known-bad-inputs"
     priority = 3

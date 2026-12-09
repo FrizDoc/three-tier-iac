@@ -1,5 +1,3 @@
-# ---------- Step 1: Network ----------
-
 output "vpc_id" {
   value = module.vpc.vpc_id
 }
@@ -21,8 +19,6 @@ output "nat_public_ips" {
   value       = module.vpc.nat_public_ips
 }
 
-# ---------- Step 2: Security groups ----------
-
 output "alb_security_group_id" {
   value = aws_security_group.alb.id
 }
@@ -34,8 +30,6 @@ output "app_security_group_id" {
 output "db_security_group_id" {
   value = aws_security_group.db.id
 }
-
-# ---------- Step 3: Database ----------
 
 output "db_address" {
   description = "PGHOST for the app"
@@ -56,8 +50,6 @@ output "db_master_secret_arn" {
   value       = aws_db_instance.app_db.master_user_secret[0].secret_arn
 }
 
-# ---------- Step 4: IAM ----------
-
 output "app_role_arn" {
   value = aws_iam_role.app.arn
 }
@@ -65,8 +57,6 @@ output "app_role_arn" {
 output "app_instance_profile_name" {
   value = aws_iam_instance_profile.app.name
 }
-
-# ---------- Step 5: Compute ----------
 
 output "alb_dns_name" {
   description = "Internal ALB: resolves to private IPs, reachable only via CloudFront"
@@ -81,8 +71,6 @@ output "target_group_arn" {
   value = aws_lb_target_group.app.arn
 }
 
-# ---------- Step 7: Edge (CloudFront + WAF) ----------
-
 output "app_url" {
   value = "https://${aws_cloudfront_distribution.app.domain_name}"
 }
@@ -95,8 +83,6 @@ output "waf_web_acl_arn" {
   value = aws_wafv2_web_acl.edge.arn
 }
 
-# ---------- Step 8: Observability ----------
-
 output "dashboard_url" {
   value = "https://${var.aws_region}.console.aws.amazon.com/cloudwatch/home?region=${var.aws_region}#dashboards/dashboard/${aws_cloudwatch_dashboard.main.dashboard_name}"
 }
@@ -108,9 +94,6 @@ output "app_log_group" {
 output "alarm_topic_arn" {
   value = aws_sns_topic.alarms.arn
 }
-
-# ---------- Step 9: CI/CD ----------
-# Not secrets: role ARNs are safe to put in workflow files or GitHub variables.
 
 output "gha_plan_role_arn" {
   value = aws_iam_role.gha_plan.arn

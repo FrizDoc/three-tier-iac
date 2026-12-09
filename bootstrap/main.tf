@@ -1,6 +1,3 @@
-# One-time setup: S3 bucket that stores Terraform state for the main project.
-# Its own state stays local (in this folder). Run once, then leave it alone.
-
 terraform {
   required_version = ">= 1.10"
 
@@ -17,10 +14,10 @@ provider "aws" {
 }
 
 resource "aws_s3_bucket" "tfstate" {
-  bucket = "frizdoc-reporter-tfstate" # must be globally unique - change if taken
+  bucket = "frizdoc-reporter-tfstate"
 
   lifecycle {
-    prevent_destroy = true # state bucket must never be deleted by accident
+    prevent_destroy = true
   }
 }
 
@@ -28,7 +25,7 @@ resource "aws_s3_bucket_versioning" "tfstate" {
   bucket = aws_s3_bucket.tfstate.id
 
   versioning_configuration {
-    status = "Enabled" # lets you recover an older state file if one gets corrupted
+    status = "Enabled"
   }
 }
 
